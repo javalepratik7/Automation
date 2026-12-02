@@ -86,12 +86,29 @@ Naukri token must stay valid for the whole run.
 
 The job ID is in the job modal ("Job ID") or at the end of the naukri.com job URL.
 
-Daily auto-apply at 09:45: set in `backend/.env`
+### Scheduled auto-apply (3 runs a day)
+
+Each run fetches fresh jobs (Handpicked + Preferences), then applies to the best matches:
+
+| Run | Time (IST) | Catches |
+|---|---|---|
+| 1 | 09:45 | overnight + yesterday evening's jobs |
+| 2 | 13:30 | the 10 AM - 1 PM posting wave |
+| 3 | 18:30 | the 3 - 6 PM posting wave |
+
+15 per run, 45 per day (5 of Naukri's 50 left for manual applies). Settings in `backend/.env`:
 
 ```bash
 NAUKRI_APPLY_CRON_ENABLED=true
-NAUKRI_APPLY_DRY_RUN=false
+NAUKRI_APPLY_CRON_SCHEDULES="45 9 * * *|30 13 * * *|30 18 * * *"
+NAUKRI_APPLY_PER_RUN_LIMIT=15
+NAUKRI_APPLY_DAILY_LIMIT=45
+NAUKRI_APPLY_DRY_RUN=false        # true = runs only report, nothing is sent
 ```
+
+Restart the backend after editing `.env` (`pm2 restart naukri`, or save any .js file under nodemon).
+Every run needs a valid Naukri session (`NAUKRI_ACCESS_TOKEN`); otherwise it's skipped and you get
+one email (max one per 6 h).
 
 Re-score all saved jobs after editing `backend/src/config/applyProfile.js` (skills, experience):
 

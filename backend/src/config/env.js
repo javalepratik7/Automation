@@ -29,9 +29,13 @@ const config = {
   },
   apply: {
     cronEnabled: process.env.NAUKRI_APPLY_CRON_ENABLED === 'true',
-    cronSchedule: process.env.NAUKRI_APPLY_CRON_SCHEDULE || '45 9 * * *',
+    // One or more cron expressions separated by "|" (each = one fetch + apply run)
+    cronSchedules: (process.env.NAUKRI_APPLY_CRON_SCHEDULES || process.env.NAUKRI_APPLY_CRON_SCHEDULE || '45 9 * * *')
+      .split('|').map((s) => s.trim()).filter(Boolean),
     dryRun: process.env.NAUKRI_APPLY_DRY_RUN !== 'false',
-    dailyLimit: parseInt(process.env.NAUKRI_APPLY_DAILY_LIMIT, 10) || 15,
+    // Max applications per run, and per day across all runs (Naukri's own 50/day always applies too)
+    perRunLimit: parseInt(process.env.NAUKRI_APPLY_PER_RUN_LIMIT, 10) || 15,
+    dailyLimit: parseInt(process.env.NAUKRI_APPLY_DAILY_LIMIT, 10) || 45,
     clusters: (process.env.NAUKRI_APPLY_CLUSTERS || 'RecoCID_recommended,preference').split(',').map((s) => s.trim()).filter(Boolean),
     includeKeywords: (process.env.NAUKRI_APPLY_INCLUDE || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
     excludeKeywords: (process.env.NAUKRI_APPLY_EXCLUDE || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),

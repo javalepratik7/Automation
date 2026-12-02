@@ -318,7 +318,8 @@ const runBatch = async ({
 
     const appliedToday = await NaukriApplicationModel.countAppliedToday(config.naukri.cronTimezone);
     const quota = await naukriQuotaLeft();
-    const ourCap = limit ?? (all ? Infinity : Math.max(0, rules.dailyLimit - appliedToday));
+    // Explicit --limit wins; --all is only capped by Naukri; rules mode: per-run limit within the daily limit
+    const ourCap = limit ?? (all ? Infinity : Math.max(0, Math.min(rules.perRunLimit, rules.dailyLimit - appliedToday)));
     const remaining = Math.max(0, Math.min(ourCap, quota.left));
 
     let candidates;

@@ -62,7 +62,7 @@ const main = async () => {
 
   if (r.dryRun) {
     console.table(r.selected.map((j) => ({ match: `${j.score}%`, id: j.jobId, title: cut(j.title, 42), company: cut(j.company, 20), exp: j.experience, questions: j.hasQuestions ? 'yes' : '' })));
-    if (r.eligible > r.selected.length) console.log(`(+${r.eligible - r.selected.length} more eligible jobs over today's quota: they'll be picked on later days)`);
+    if (r.eligible > r.selected.length) console.log(`(+${r.eligible - r.selected.length} more eligible jobs over this run's limit or today's quota: picked by the next runs)`);
     if (r.rejected.length) {
       console.log('Rejected by rules (sample; use --all to include them):');
       console.table(r.rejected.slice(0, 10).map((j) => ({ match: j.score != null ? `${j.score}%` : '', title: cut(j.title, 45), reason: j.reason })));

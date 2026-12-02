@@ -37,3 +37,14 @@ Tests: `test/match.test.js` (with the answer tests, `npm test`, 18 groups).
 - `npm run naukri:rescore` after changing `applyProfile.js` / `jobMatchService.js`.
 - API/UI read the stored score (`matchOf`), computing it only if missing.
 - Dry run lists 75%+ matches that apply on the company site (can't be auto-applied).
+
+## 3 runs a day (cron)
+- `NAUKRI_APPLY_CRON_SCHEDULES` = several cron expressions joined by `|` (default
+  `45 9 * * *|30 13 * * *|30 18 * * *`), timed after the posting waves seen in the data
+  (10-11 AM: 49 jobs, 12-2 PM: 35, 3-5 PM: 43, 5-7 PM: 39).
+- `NAUKRI_APPLY_PER_RUN_LIMIT=15`, `NAUKRI_APPLY_DAILY_LIMIT=45` (rules mode: min(per run, daily − applied today),
+  always within Naukri's quota).
+- `src/jobs/naukriApplyJob.js` schedules one task per expression; `jobs/index.js` flattens task arrays.
+- Failures email through the throttled `sendAlert` (session problems get their own message) instead of
+  one email per run.
+- nodemon doesn't watch `.env`: restart the backend after changing it.
