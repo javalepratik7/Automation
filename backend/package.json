@@ -1,0 +1,37 @@
+{
+  "name": "naukri-backend",
+  "version": "1.0.0",
+  "description": "Naukri - Backend REST API (Node + Express + MySQL)",
+  "main": "server.js",
+  "type": "commonjs",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/",
+    "dev": "nodemon server.js",
+    "migrate": "node database/migrate.js",
+    "naukri:update": "node scripts/naukriUpdate.js",
+    "naukri:jobs": "node scripts/naukriJobs.js",
+    "naukri:apply": "node scripts/naukriApply.js",
+    "naukri:today": "node scripts/naukriToday.js",
+    "naukri:rescore": "node scripts/naukriRescore.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "compression": "^1.8.2",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "helmet": "^8.3.0",
+    "morgan": "^1.12.1",
+    "mysql2": "^3.26.0",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.3",
+    "winston": "^3.19.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

@@ -1,0 +1,20 @@
+'use strict';
+
+const router = require('express').Router();
+const NaukriController = require('../controllers/naukriController');
+const NaukriJobController = require('../controllers/naukriJobController');
+const NaukriApplyController = require('../controllers/naukriApplyController');
+
+router.post('/profile-update/run', NaukriController.runNow);
+router.get('/profile-update/logs', NaukriController.logs);
+
+router.get('/jobs/recommended', NaukriJobController.recommended);
+router.get('/jobs', NaukriJobController.list);
+router.patch('/jobs/:jobId/status', NaukriJobController.setStatus);
+
+router.post('/jobs/:jobId/apply', NaukriApplyController.applyOne);
+router.post('/apply/run', NaukriApplyController.runBatch);
+router.get('/applications/jobs', NaukriApplyController.appliedJobs);
+router.get('/applications', NaukriApplyController.list);
+
+module.exports = router;
