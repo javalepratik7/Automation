@@ -15,7 +15,8 @@
     "naukri:apply": "node scripts/naukriApply.js",
     "naukri:today": "node scripts/naukriToday.js",
     "naukri:rescore": "node scripts/naukriRescore.js",
-    "db:copy": "node scripts/dbCopy.js"
+    "db:copy": "node scripts/dbCopy.js",
+    "settings": "node scripts/settings.js"
   },
   "engines": {
     "node": ">=20.0.0"

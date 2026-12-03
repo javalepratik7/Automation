@@ -33,7 +33,23 @@ status or resume changes, then run `npm test`.
 
 ```bash
 npm run migrate                  # run new files in database/migrations/
+npm run db:copy                  # copy DB_* database → TARGET_DB_* database (--force to replace)
 ```
+
+## Settings in the database
+
+Only `DB_*`, `NODE_ENV`, `PORT` and `APP_PASSWORD` need to be environment variables. The rest
+(Naukri login, SMTP, OpenAI, apply rules, cron schedules) can live in the `app_settings` table,
+loaded at startup. An environment variable / `.env` value always wins over the DB value.
+
+```bash
+npm run settings -- list                        # what's stored (secrets masked)
+npm run settings -- push                        # copy backend/.env into the DB
+npm run settings -- set NAUKRI_APPLY_DAILY_LIMIT 47
+npm run settings -- unset NAUKRI_ACCESS_TOKEN
+```
+
+Changes apply on the next server restart (on Render: Manual Deploy → Restart service).
 
 ## Profile update (daily 09:30)
 

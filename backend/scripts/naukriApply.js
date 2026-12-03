@@ -15,6 +15,7 @@ require('dotenv').config({ quiet: true });
 
 const NaukriApplyService = require('../src/services/naukriApplyService');
 const { closePool } = require('../src/config/database');
+const { loadSettings } = require('../src/config/settings');
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -24,6 +25,7 @@ const cut = (s, n) => String(s || '').slice(0, n);
 const ICON = { applied: '✅', manual: '✋', failed: '❌' };
 
 const main = async () => {
+  await loadSettings();
   const jobId = value('--job');
   if (jobId) {
     const r = await NaukriApplyService.applyToJob(jobId, { triggeredBy: 'manual' });

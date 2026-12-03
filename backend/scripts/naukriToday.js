@@ -7,8 +7,10 @@ require('dotenv').config({ quiet: true });
 
 const DailyReportService = require('../src/services/dailyReportService');
 const { closePool } = require('../src/config/database');
+const { loadSettings } = require('../src/config/settings');
 
 const main = async () => {
+  await loadSettings();
   const email = process.argv.includes('--email');
   const r = email ? (await DailyReportService.sendDailyReport()).report : await DailyReportService.getTodayReport();
 

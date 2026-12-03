@@ -2,7 +2,13 @@
 
 require('dotenv').config();
 
-const config = {
+/**
+ * App config, built from process.env. Values come from (first wins):
+ *   1. real environment variables / .env
+ *   2. the app_settings table (see config/settings.js), loaded at startup, then rebuild()
+ *   3. the defaults below
+ */
+const build = () => ({
   server: {
     port: parseInt(process.env.PORT, 10) || 5000,
     env: process.env.NODE_ENV || 'development',
@@ -77,7 +83,15 @@ const config = {
       .map((o) => o.trim())
       .filter(Boolean),
   },
-};
+});
+
+const config = build();
+
+/** Re-read process.env into the SAME object (modules keep their reference to it). */
+Object.defineProperty(config, 'rebuild', {
+  enumerable: false,
+  value: () => Object.assign(config, build()),
+});
 
 // Validate critical environment variables only in production
 if (config.server.env === 'production') {

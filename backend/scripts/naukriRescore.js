@@ -6,8 +6,10 @@ require('dotenv').config({ quiet: true });
 
 const NaukriJobService = require('../src/services/naukriJobService');
 const { closePool } = require('../src/config/database');
+const { loadSettings } = require('../src/config/settings');
 
-NaukriJobService.rescoreAll()
+loadSettings()
+  .then(() => NaukriJobService.rescoreAll())
   .then(({ scored, distribution }) => {
     console.log(`Re-scored ${scored} job(s). Match: 75%+ ${distribution['75-100']} · 55-74% ${distribution['55-74']} · <55% ${distribution['0-54']}`);
   })

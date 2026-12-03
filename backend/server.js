@@ -7,10 +7,12 @@ const config = require('./src/config/env');
 const { testConnection, closePool } = require('./src/config/database');
 const logger = require('./src/utils/logger');
 const { startJobs } = require('./src/jobs');
+const { loadSettings } = require('./src/config/settings');
 
 const start = async () => {
   try {
     await testConnection();
+    await loadSettings(); // app_settings table → config (before cron jobs are scheduled)
 
     const server = app.listen(config.server.port, () => {
       logger.info(`Server running on http://localhost:${config.server.port} [${config.server.env}]`);

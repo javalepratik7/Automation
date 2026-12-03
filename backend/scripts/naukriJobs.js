@@ -7,10 +7,12 @@ require('dotenv').config({ quiet: true });
 
 const NaukriJobService = require('../src/services/naukriJobService');
 const { closePool } = require('../src/config/database');
+const { loadSettings } = require('../src/config/settings');
 
 const clusterId = process.argv[2] || null;
 
-NaukriJobService.syncRecommended({ clusterId })
+loadSettings()
+  .then(() => NaukriJobService.syncRecommended({ clusterId }))
   .then(({ cluster, fetched, newJobs, clusters, jobs }) => {
     console.log(`\nCluster: ${cluster}  |  fetched ${fetched}  |  new ${newJobs}`);
     console.log('Other clusters:', clusters.map((c) => `${c.id} (${c.jobCount})`).join(', '));
