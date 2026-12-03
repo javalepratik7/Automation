@@ -21,11 +21,21 @@ test('CTC uses the unit the question asks for (recruiter filters compare numbers
   assert.equal(one('Expected monthly salary?'), '66667');
 });
 
-test('expected CTC fits the job budget, never below 6 LPA', () => {
-  assert.equal(one('Expected CTC in LPA?', { job: { salary_label: '3-7 Lacs PA' } }), '7');
+test('expected CTC = middle of the job salary range, never below 6 LPA', () => {
+  assert.equal(one('Expected CTC in LPA?', { job: { salary_label: '14-18 Lacs PA' } }), '16');
+  assert.equal(one('Expected CTC in LPA?', { job: { salary_label: '10-15 Lacs PA' } }), '12.5');
+  assert.equal(one('Expected CTC in LPA?', { job: { salary_label: '6.5-9 Lacs P.A.' } }), '8');
+  assert.equal(one('Expected CTC in LPA?', { job: { salary_label: '3-7 Lacs PA' } }), '6'); // mid 5 → floor 6
   assert.equal(one('Expected CTC in LPA?', { job: { salary_label: '2-4 Lacs PA' } }), '6');
-  assert.equal(one('Expected CTC in LPA?', { job: { salary_label: '10-15 Lacs PA' } }), '8');
   assert.equal(one('Expected CTC in LPA?', { job: { salary_label: 'Not disclosed' } }), '8');
+  // Same value in the unit the question asks
+  assert.equal(one('Expected CTC', { category: 'EXPECTED_CTC', job: { salary_label: '14-18 Lacs PA' } }), '1600000');
+  assert.equal(one('Expected monthly salary?', { job: { salary_label: '14-18 Lacs PA' } }), '133333');
+  // Current CTC is a fact: never changed by the job's range
+  assert.equal(one('What is your current CTC in Lacs per annum?', { job: { salary_label: '14-18 Lacs PA' } }), '5');
+  // Options: the range that contains the middle of the job's range (16 → 15-20)
+  const opts = ['0-5 LPA', '5-10 LPA', '10-15 LPA', '15-20 LPA', '20+ LPA'].map((label, i) => ({ id: String(i), label }));
+  assert.equal(one('Your expected CTC?', { type: 'radio', options: opts, job: { salary_label: '14-18 Lacs PA' } }), '15-20 LPA');
 });
 
 test('CTC ranges as options', () => {

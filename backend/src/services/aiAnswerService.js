@@ -12,6 +12,7 @@ const config = require('../config/env');
 const logger = require('../utils/logger');
 const profile = require('../config/applyProfile');
 const { sendAlert } = require('../utils/alerts');
+const { expectedCtcLakhs } = require('./naukriAnswerService');
 
 const URL = 'https://api.openai.com/v1/chat/completions';
 const TIMEOUT_MS = 45_000;
@@ -57,6 +58,7 @@ Rules:
 - Years-of-experience: a number only (e.g. "2"). Resume skills: 2 (Next.js/PostgreSQL/Redis/Docker: 1);
   skills not on the resume: 1.
 - CTC: in the unit the question asks (lakhs → "8"; otherwise rupees per annum → "800000").
+  For EXPECTED CTC use the "Expected CTC for this job" value given with the job, when present.
 - Text answers: plain, specific, at most 100 characters, no quotes or emojis.
 Respond with JSON only: {"answers":[{"questionId":"...","answer":"..." | ["..."]}]}
 
@@ -74,6 +76,13 @@ const answerWithAI = async (questions, job = {}) => {
   if (!isEnabled() || !questions.length) return null;
 
   const context = `${job.title || ''} @ ${job.company_name || ''}`.trim();
+  // Same expected CTC as the rule-based answers (middle of the job's salary range)
+  const expected = expectedCtcLakhs(job);
+  const jobFacts = [
+    `Job: ${context}`,
+    job.salary_label ? `Salary shown on the job: ${job.salary_label}` : null,
+    `Expected CTC for this job: ${expected} LPA (${Math.round(expected * 100000)} per annum)`,
+  ].filter(Boolean).join('\n');
   const payload = questions.map((q) => ({
     questionId: q.questionId,
     question: q.text,
@@ -93,7 +102,7 @@ const answerWithAI = async (questions, job = {}) => {
         max_completion_tokens: 1500,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: `Job: ${context}\nQuestions:\n${JSON.stringify(payload, null, 2)}` },
+          { role: 'user', content: `${jobFacts}\nQuestions:\n${JSON.stringify(payload, null, 2)}` },
         ],
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),

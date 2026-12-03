@@ -34,6 +34,8 @@ const build = () => ({
     accessToken: process.env.NAUKRI_ACCESS_TOKEN || '',
     profileId: process.env.NAUKRI_PROFILE_ID || '',
     keySkills: process.env.NAUKRI_KEY_SKILLS || '',
+    // Extra companies to never fetch / apply to (comma separated), on top of applyProfile.blockedCompanies
+    blockedCompanies: (process.env.NAUKRI_BLOCKED_COMPANIES || '').split(',').map((s) => s.trim()).filter(Boolean),
   },
   apply: {
     cronEnabled: process.env.NAUKRI_APPLY_CRON_ENABLED === 'true',

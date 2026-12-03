@@ -35,6 +35,15 @@ const NaukriJobModel = {
     return { inserted: jobs.length - existing.length, updated: existing.length };
   },
 
+  /** Delete jobs that were never applied to (used for blocked companies). */
+  deleteUnapplied: async (ids) => {
+    if (!ids.length) return 0;
+    const [res] = await db.getPool().query(
+      "DELETE FROM naukri_jobs WHERE job_id IN (?) AND apply_status IN ('new', 'skipped')", [ids]
+    );
+    return res.affectedRows;
+  },
+
   findByIds: async (ids) => {
     if (!ids.length) return [];
     const [rows] = await db.getPool().query('SELECT * FROM naukri_jobs WHERE job_id IN (?)', [ids]);

@@ -16,15 +16,21 @@ module.exports = {
   preferredCities: ['Pune', 'Mumbai', 'Bengaluru', 'Bangalore', 'Hyderabad', 'Ahmedabad', 'Delhi', 'NCR', 'Remote'],
   willingToRelocate: true,
 
-  currentCompany: 'GlobalBees Brands',
+  currentCompany: 'GlobalBees Brands Private Limited',
   currentDesignation: 'Junior Full-Stack Developer',
   totalExperienceYears: 2, // "2+ years" (Oct 2024 → present)
+
+  // HIGH PRIORITY: never fetch, store or apply to jobs from the current employer or its brands
+  // (an application there would reach your own company). Matched ignoring case/spaces/punctuation
+  // against company name, title, job URL and description. Add more with NAUKRI_BLOCKED_COMPANIES.
+  blockedCompanies: ['GlobalBees', 'SeoulSkin', 'Trimfinity', 'UrbanYog', 'MakeMeeBold', 'UrbanGabru'],
 
   // Notice: NOT serving notice, 1 month, negotiable. No offer in hand.
   notice: { days: 30, label: '1 Month', servingNotice: false, negotiable: true },
   offerInHand: false,
 
-  // CTC in lakhs per annum. Expected is fitted to the job budget, never below minExpected.
+  // CTC in lakhs per annum. When the job shows a salary range, expected = the middle of that range
+  // ("14-18 Lacs PA" → 16), never below minExpected; otherwise expectedLakhs.
   ctc: { currentLakhs: 5, expectedLakhs: 8, minExpectedLakhs: 6, fitToBudget: true },
 
   education: {
@@ -72,7 +78,7 @@ module.exports = {
 Status: currently employed, NOT serving notice; notice period 1 month (negotiable); NO offer in hand;
 current CTC 5 LPA, expected 8 LPA (flexible to budget, minimum 6 LPA); open to relocation, WFO/hybrid/remote, shifts.
 Experience:
-- GlobalBees Brands, Junior Full-Stack Developer, Jan 2026 - present: internal NPD portal (100+ users, 18-stage
+- GlobalBees Brands Private Limited, Junior Full-Stack Developer, Jan 2026 - present: internal NPD portal (100+ users, 18-stage
   launch pipeline, RBAC with 6 roles, Microsoft Entra ID SSO/MSAL, Microsoft Graph API, Puppeteer, OpenAI API),
   inventory and purchase-order dashboards across 8 e-commerce platforms, AWS EC2/S3/IAM, Nginx, PM2, GitLab CI/CD,
   CPU/RAM monitoring and alerts, automated reporting.

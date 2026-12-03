@@ -49,11 +49,17 @@ const skillYears = (text) => {
   return matches.length ? { years: Math.max(...matches), known: true } : { years: profile.unknownSkillYears, known: false };
 };
 
-/** "5-9 Lacs PA" → 9 (lakhs), else null. */
-const budgetMaxLakhs = (salaryLabel) => {
+/** "14-18 Lacs PA" → { min: 14, max: 18 } (lakhs), else null ("Not disclosed", single figures). */
+const budgetLakhs = (salaryLabel) => {
   const m = /(\d+(?:\.\d+)?)\s*(?:-|to)\s*(\d+(?:\.\d+)?)\s*(lac|lakh|lpa)/i.exec(salaryLabel || '');
-  return m ? Number(m[2]) : null;
+  if (!m) return null;
+  const [min, max] = [Number(m[1]), Number(m[2])].sort((a, b) => a - b);
+  return { min, max };
 };
+const budgetMaxLakhs = (salaryLabel) => budgetLakhs(salaryLabel)?.max ?? null;
+
+/** Nearest 0.5 lakh: 12.75 → 13, 12.25 → 12.5. */
+const halfLakh = (n) => Math.round(n * 2) / 2;
 
 /** Days from a notice-ish phrase: "15 days", "1 month", "2 weeks", "immediately". */
 const daysFromText = (text) => {
@@ -204,10 +210,14 @@ const render = (q, value, strategy, confidence = 'high', { honorPreferred = true
 
 const ctcLakhs = {
   current: () => profile.ctc.currentLakhs,
+  // Job shows a salary range ("14-18 Lacs PA") → ask for the middle of it (16): inside what the
+  // recruiter budgeted, so the application isn't filtered out, and not underselling either.
+  // Never below minExpectedLakhs. No range shown → the profile's expected CTC.
   expected: (job) => {
     const { expectedLakhs, minExpectedLakhs, fitToBudget } = profile.ctc;
-    const budget = budgetMaxLakhs(job?.salary_label);
-    return fitToBudget && budget && budget < expectedLakhs ? Math.max(budget, minExpectedLakhs) : expectedLakhs;
+    const budget = fitToBudget ? budgetLakhs(job?.salary_label) : null;
+    if (!budget) return expectedLakhs;
+    return Math.max(halfLakh((budget.min + budget.max) / 2), minExpectedLakhs);
   },
 };
 
@@ -421,4 +431,9 @@ const answerQuestion = (q, job = null) => {
 
 const isLowConfidence = (a) => !a || a.confidence === 'low';
 
-module.exports = { answerQuestion, isLowConfidence, _internals: { parseRange, noticeOptionDays, budgetMaxLakhs, daysFromText, skillYears } };
+module.exports = {
+  answerQuestion,
+  isLowConfidence,
+  expectedCtcLakhs: ctcLakhs.expected,
+  _internals: { parseRange, noticeOptionDays, budgetLakhs, budgetMaxLakhs, daysFromText, skillYears },
+};

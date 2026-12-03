@@ -28,6 +28,7 @@ const AppError = require('../utils/AppError');
 const { sendMail } = require('../utils/mailer');
 const NaukriClient = require('./naukriClient');
 const NaukriJobService = require('./naukriJobService');
+const { blockedBy, isBlocked } = require('./companyBlocklist');
 const NaukriJobModel = require('../models/NaukriJob');
 const NaukriApplicationModel = require('../models/NaukriApplication');
 const { answerQuestion, isLowConfidence } = require('./naukriAnswerService');
@@ -178,6 +179,8 @@ const applyToJob = async (jobId, { triggeredBy = 'manual' } = {}) => {
   if (!job) throw new AppError('Job not found', 404);
   if (job.apply_status === 'applied') throw new AppError('Already applied to this job', 409);
   if (job.is_company_apply) throw new AppError('This job applies on the company website, not Naukri', 422);
+  const blocked = blockedBy(job);
+  if (blocked) throw new AppError(`Blocked: this job is from ${blocked} (your current employer / its brands). Never applied.`, 403);
 
   const started = Date.now();
   const raw = [];
@@ -332,13 +335,14 @@ const runBatch = async ({
     let candidates;
     let checked;
     if (all) {
-      candidates = await NaukriApplicationModel.findPending({ retryFailed });
+      // --all ignores the keyword rules but NEVER the company blocklist
+      candidates = (await NaukriApplicationModel.findPending({ retryFailed })).filter((job) => !isBlocked(job));
       checked = candidates.map((job) => ({ job, ok: true, reason: null }));
     } else {
-      candidates = await NaukriApplicationModel.findCandidates({
+      candidates = (await NaukriApplicationModel.findCandidates({
         postedWithinDays: rules.postedWithinDays,
         maxMinExperience: rules.maxMinExperience,
-      });
+      })).filter((job) => !isBlocked(job));
       checked = candidates.map((job) => ({ job, ...checkRules(job, rules) }));
     }
     // Best resume match first (score stored when the job was fetched), so today's quota goes to the strongest fits
@@ -369,7 +373,7 @@ const runBatch = async ({
       results: [],
       stoppedBecause: null,
       // Good matches the bot can't apply to (company website): worth applying by hand
-      companySite: (await NaukriApplicationModel.findCompanySiteMatches({ minScore: 75 })).map((j) => ({
+      companySite: (await NaukriApplicationModel.findCompanySiteMatches({ minScore: 75 })).filter((j) => !isBlocked(j)).map((j) => ({
         jobId: j.job_id, title: j.title, company: j.company_name, score: j.match_score, url: j.jd_url || j.company_apply_url,
       })),
     };

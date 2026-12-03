@@ -8,6 +8,7 @@ const NaukriClient = require('./naukriClient');
 const NaukriJobModel = require('../models/NaukriJob');
 const AppError = require('../utils/AppError');
 const { scoreJob, matchOf, toColumns } = require('./jobMatchService');
+const { blockedBy } = require('./companyBlocklist');
 
 const withMatch = (job) => ({ ...job, match: matchOf(job) });
 
@@ -63,26 +64,31 @@ const NaukriJobService = {
     });
 
     const clusters = (body.recommendedClusters || []).map((c) => ({ id: c.clusterId, name: c.clusterName, jobCount: c.jobCount }));
+    const all = (body.jobDetails || []).map((j) => normalise(j, clusterId || DEFAULT_CLUSTER));
+    // Current employer / its brands: dropped here, so they are never stored, shown or applied to
+    const blocked = all.filter((row) => blockedBy(row)).map((row) => ({ job_id: row.job_id, company: row.company_name, title: row.title, matched: blockedBy(row) }));
     // Score each job against the resume while reading it; stored with the job
-    const jobs = (body.jobDetails || []).map((j) => {
-      const row = normalise(j, clusterId || DEFAULT_CLUSTER);
-      return { ...row, ...toColumns(scoreJob(row)) };
-    });
-    return { clusters, jobs };
+    const jobs = all.filter((row) => !blockedBy(row)).map((row) => ({ ...row, ...toColumns(scoreJob(row)) }));
+    return { clusters, jobs, blocked };
   },
 
   /**
    * Fetch + store. Returns summary and the stored rows (with apply_status) for these jobs.
    */
   syncRecommended: async ({ clusterId = null } = {}) => {
-    const { clusters, jobs } = await NaukriJobService.fetchRecommended({ clusterId });
+    const { clusters, jobs, blocked } = await NaukriJobService.fetchRecommended({ clusterId });
+    if (blocked.length) {
+      // Also remove any copy stored before the block existed (never-applied rows only)
+      await NaukriJobModel.deleteUnapplied(blocked.map((b) => b.job_id));
+      logger.info(`[naukri-jobs] skipped ${blocked.length} job(s) from blocked companies: ${blocked.map((b) => `${b.company} (${b.matched})`).join(', ')}`);
+    }
     const { inserted } = await NaukriJobModel.upsertMany(jobs);
     const stored = await NaukriJobModel.findByIds(jobs.map((j) => j.job_id));
     stored.sort((a, b) => (b.posted_at?.getTime() ?? 0) - (a.posted_at?.getTime() ?? 0));
     const jobsWithMatch = stored.map(withMatch);
 
     logger.info(`[naukri-jobs] fetched ${jobs.length} (${clusterId || DEFAULT_CLUSTER}), ${inserted} new`);
-    return { cluster: clusterId || DEFAULT_CLUSTER, fetched: jobs.length, newJobs: inserted, clusters, jobs: jobsWithMatch };
+    return { cluster: clusterId || DEFAULT_CLUSTER, fetched: jobs.length, newJobs: inserted, blocked: blocked.length, clusters, jobs: jobsWithMatch };
   },
 
   /**
