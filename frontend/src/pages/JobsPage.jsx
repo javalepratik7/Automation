@@ -17,6 +17,9 @@ const RECO_TABS = [
   { id: 'similar_jobs', label: 'Similar jobs' },
 ];
 const APPLIED = 'applied';
+// Jobs that only apply on the company's own website (the bot can't apply to them), from every list
+const COMPANY = 'company';
+const isCompanySite = (j) => !!j.is_company_apply;
 
 const FILTERS = [
   { id: 'easy', label: 'Easy apply', icon: 'bolt', test: isEasyApply },
@@ -76,7 +79,11 @@ export function JobsPage() {
   });
 
   const storedJobs = useMemo(() => reco.data?.jobs ?? [], [reco.data]);
-  const recoJobs = useMemo(() => storedJobs.filter((j) => (j.cluster_id || RECO_TABS[0].id) === recoTab), [storedJobs, recoTab]);
+  const isCompanyTab = !isApplied && recoTab === COMPANY;
+  const recoJobs = useMemo(
+    () => storedJobs.filter((j) => (recoTab === COMPANY ? isCompanySite(j) : (j.cluster_id || RECO_TABS[0].id) === recoTab)),
+    [storedJobs, recoTab],
+  );
   const appliedJobs = useMemo(() => applied.data?.jobs ?? [], [applied.data]);
   const appliedCounts = applied.data?.counts;
 
@@ -117,6 +124,7 @@ export function JobsPage() {
       const c = j.cluster_id || RECO_TABS[0].id;
       if (c in out && isVisible(j)) out[c] += 1;
     }
+    out[COMPANY] = storedJobs.filter((j) => isCompanySite(j) && isVisible(j)).length;
     return out;
   }, [reco.data, storedJobs, isVisible]);
 
@@ -171,11 +179,13 @@ export function JobsPage() {
     <div className="jobs-page">
       <section className={`hero${isApplied ? ' hero--applied' : ''}`}>
         <div>
-          <p className="hero__eyebrow">{isApplied ? 'Your applications' : 'Naukri recommendations'}</p>
-          <h1>{isApplied ? 'Applied jobs' : 'Jobs picked for you'}</h1>
+          <p className="hero__eyebrow">{isApplied ? 'Your applications' : isCompanyTab ? 'Apply on the company website' : 'Naukri recommendations'}</p>
+          <h1>{isApplied ? 'Applied jobs' : isCompanyTab ? 'Company site jobs' : 'Jobs picked for you'}</h1>
           <p className="hero__sub">
             {isApplied
               ? 'Every apply attempt: applied, failed and needs-manual, with the answers sent and the reason'
+              : isCompanyTab
+                ? "These jobs apply on the company's own careers page, so the bot can't apply to them. Best matches first: open one and click Company site to apply."
               : reco.syncing
                 ? 'Fetching the latest from Naukri…'
                 : reco.data
@@ -245,6 +255,16 @@ export function JobsPage() {
           </button>
         ))}
         <span className="tabs__divider" aria-hidden="true" />
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isCompanyTab}
+          className={`tab tab--company${isCompanyTab ? ' tab--active' : ''}`}
+          onClick={() => openTab(COMPANY)}
+        >
+          <Icon name="external" size={15} />Company site
+          {counts[COMPANY] != null && <span className="tab__count">{counts[COMPANY]}</span>}
+        </button>
         <button
           type="button"
           role="tab"

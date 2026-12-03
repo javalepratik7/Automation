@@ -215,6 +215,13 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 .tab--active .tab__count { background: rgb(255 255 255 / 0.22); color: #fff; }
 .tabs__divider { flex: none; width: 1px; margin: 6px 2px; background: var(--border); }
 .tab--applied { flex: 0 0 auto; color: var(--success); }
+.tab--company { flex: 0 0 auto; color: var(--info); }
+.tab--company.tab--active,
+.tab--company.tab--active:hover {
+  background: linear-gradient(135deg, #0369a1, #0284c7);
+  color: #fff;
+  box-shadow: 0 6px 16px -8px #0369a1;
+}
 .tab--applied.tab--active,
 .tab--applied.tab--active:hover {
   background: linear-gradient(135deg, #059669, #10b981);

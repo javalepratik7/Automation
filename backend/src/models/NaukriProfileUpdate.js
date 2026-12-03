@@ -15,10 +15,8 @@ const NaukriProfileUpdateModel = {
 
   findAll: async ({ limit, offset }) => {
     const [{ cnt }] = await db.query('SELECT COUNT(*) AS cnt FROM naukri_profile_updates');
-    // LIMIT/OFFSET as strings: mysql2 execute() rejects JS numbers for LIMIT on MySQL 8.0.22+
     const rows = await db.query(
-      'SELECT * FROM naukri_profile_updates ORDER BY id DESC LIMIT ? OFFSET ?',
-      [String(limit), String(offset)]
+      `SELECT * FROM naukri_profile_updates ORDER BY id DESC LIMIT ${db.sqlInt(limit)} OFFSET ${db.sqlInt(offset)}`
     );
     return { rows, total: cnt };
   },

@@ -19,6 +19,7 @@ const getPool = () => {
     password: config.db.password,
     database: config.db.name,
     allowPublicKeyRetrieval: config.db.allowPublicKeyRetrieval,
+    ssl: config.db.ssl,
     connectionLimit: config.db.connectionLimit,
     waitForConnections: true,
     queueLimit: 0,
@@ -78,4 +79,10 @@ const closePool = async () => {
   }
 };
 
-module.exports = { getPool, testConnection, query, withTransaction, closePool };
+/**
+ * A non-negative integer safe to put straight into SQL (for LIMIT/OFFSET).
+ * Placeholders don't work there everywhere: MySQL 8.0.22+ rejects numbers, TiDB rejects strings.
+ */
+const sqlInt = (n) => Math.max(0, Math.floor(Number(n)) || 0);
+
+module.exports = { getPool, testConnection, query, withTransaction, closePool, sqlInt };

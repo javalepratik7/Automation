@@ -56,8 +56,8 @@ const NaukriApplicationModel = {
       `SELECT a.id, a.job_id, a.triggered_by, a.status, a.has_questions, a.qa, a.message, a.duration_ms, a.created_at,
               j.title, j.company_name, j.jd_url
        FROM naukri_applications a JOIN naukri_jobs j ON j.job_id = a.job_id
-       ${where} ORDER BY a.id DESC LIMIT ? OFFSET ?`,
-      [...params, String(limit), String(offset)]
+       ${where} ORDER BY a.id DESC LIMIT ${db.sqlInt(limit)} OFFSET ${db.sqlInt(offset)}`,
+      params
     );
     return { rows, total: cnt };
   },
@@ -79,8 +79,10 @@ const NaukriApplicationModel = {
               a.message       AS app_message,
               a.created_at    AS app_created_at
        FROM naukri_jobs j
-       LEFT JOIN naukri_applications a
-         ON a.id = (SELECT MAX(id) FROM naukri_applications WHERE job_id = j.job_id)
+       -- latest application per job (derived table: TiDB doesn't allow subqueries in ON)
+       LEFT JOIN (SELECT job_id, MAX(id) AS id FROM naukri_applications GROUP BY job_id) latest
+         ON latest.job_id = j.job_id
+       LEFT JOIN naukri_applications a ON a.id = latest.id
        WHERE j.apply_status IN (${filter.map(() => '?').join(', ')})
        ORDER BY COALESCE(a.created_at, j.applied_at, j.last_seen_at) DESC`,
       filter
@@ -125,8 +127,8 @@ const NaukriApplicationModel = {
     db.query(
       `SELECT job_id, title, company_name, match_score, company_apply_url, jd_url FROM naukri_jobs
        WHERE apply_status = 'new' AND is_company_apply = 1 AND match_score >= ?
-       ORDER BY match_score DESC, posted_at DESC LIMIT ?`,
-      [String(minScore), String(limit)]
+       ORDER BY match_score DESC, posted_at DESC LIMIT ${db.sqlInt(limit)}`,
+      [String(minScore)]
     ),
 
   findCandidates: async ({ postedWithinDays, maxMinExperience }) =>

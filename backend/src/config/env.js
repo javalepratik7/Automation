@@ -16,6 +16,8 @@ const config = {
     connectionLimit: parseInt(process.env.DB_CONNECTION_LIMIT, 10) || 10,
     // Local dev only - see .env.example
     allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true',
+    // TLS, required by hosted MySQL like TiDB Cloud (uses the system CA certificates)
+    ssl: process.env.DB_SSL === 'true' ? { minVersion: 'TLSv1.2', rejectUnauthorized: true } : undefined,
   },
   naukri: {
     cronEnabled: process.env.NAUKRI_CRON_ENABLED !== 'false',

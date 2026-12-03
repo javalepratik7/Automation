@@ -52,8 +52,8 @@ const NaukriJobModel = {
     const [{ cnt }] = await db.query(`SELECT COUNT(*) AS cnt FROM naukri_jobs ${where}`, params);
     const rows = await db.query(
       `SELECT * FROM naukri_jobs ${where}
-       ORDER BY match_score DESC, posted_at DESC LIMIT ? OFFSET ?`,
-      [...params, String(limit), String(offset)]
+       ORDER BY match_score DESC, posted_at DESC LIMIT ${db.sqlInt(limit)} OFFSET ${db.sqlInt(offset)}`,
+      params
     );
     return { rows, total: cnt };
   },
