@@ -4,6 +4,10 @@ const router = require('express').Router();
 const NaukriController = require('../controllers/naukriController');
 const NaukriJobController = require('../controllers/naukriJobController');
 const NaukriApplyController = require('../controllers/naukriApplyController');
+const NaukriAuthController = require('../controllers/naukriAuthController');
+
+router.get('/auth', NaukriAuthController.status);
+router.put('/auth/token', NaukriAuthController.setToken);
 
 router.post('/profile-update/run', NaukriController.runNow);
 router.get('/profile-update/logs', NaukriController.logs);

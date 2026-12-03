@@ -14,6 +14,7 @@ export function Layout() {
           </NavLink>
           <nav className="nav">
             <NavLink to="/" end className="nav__link">Jobs</NavLink>
+            <NavLink to="/naukri-login" className="nav__link">Naukri login</NavLink>
             <NavLink to="/status" className="nav__link">Status</NavLink>
             {getPassword() && (
               <button

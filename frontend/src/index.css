@@ -818,3 +818,47 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 }
 .login__input:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
 .login__card .login__error { color: var(--danger); font-weight: 600; }
+
+/* ===========================================================
+   Naukri login page
+   =========================================================== */
+.login-page { display: flex; flex-direction: column; gap: 16px; max-width: 860px; margin: 0 auto; }
+.login-page .hero { margin: 0; }
+.auth-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.auth-card {
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.auth-card--ok { border-left-color: var(--success); }
+.auth-card--bad { border-left-color: var(--danger); }
+.auth-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1rem; }
+.auth-card p { margin: 4px 0; }
+.auth-card__detail { color: var(--muted); font-size: 0.85rem; word-break: break-word; }
+.token-form { display: flex; flex-direction: column; gap: 12px; }
+.token-form h2 { margin: 0; font-size: 1.15rem; }
+.token-form .btn { align-self: flex-start; }
+.token-form .alert { margin: 0; }
+.token-steps { margin: 0; padding-left: 20px; line-height: 1.8; color: var(--text-2); }
+.token-steps code, .token-steps kbd {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.85em;
+}
+.token-input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: 0.85rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical;
+  word-break: break-all;
+}
+.token-input:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+@media (max-width: 640px) { .auth-grid { grid-template-columns: 1fr; } }

@@ -150,9 +150,10 @@ const authStatus = () => ({
  * Authenticated request to naukri.com. Retries once with a fresh login on 401.
  *   headers:    extra headers; a value of null removes a default header
  *   authHeader: (token) => authorization value (default "Bearer <token>")
+ *   token:      use exactly this token (no login / refresh), e.g. to test a pasted one
  * Returns { status, body, authMethod }.
  */
-const request = async (path, { method = 'GET', body, headers = {}, referer, authHeader } = {}) => {
+const request = async (path, { method = 'GET', body, headers = {}, referer, authHeader, token } = {}) => {
   const send = async (auth) => {
     const merged = {
       ...baseHeaders(),
@@ -170,10 +171,10 @@ const request = async (path, { method = 'GET', body, headers = {}, referer, auth
     return { res, body: await readBody(res) };
   };
 
-  let auth = await getAccessToken();
+  let auth = token ? { token, authMethod: 'test' } : await getAccessToken();
   let { res, body: resBody } = await send(auth);
 
-  if (res.status === 401 && auth.authMethod === 'login' && Date.now() >= loginState().blockedUntil) {
+  if (!token && res.status === 401 && auth.authMethod === 'login' && Date.now() >= loginState().blockedUntil) {
     auth = await getAccessToken({ forceLogin: true });
     ({ res, body: resBody } = await send(auth));
   }

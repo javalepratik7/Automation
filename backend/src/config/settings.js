@@ -18,6 +18,9 @@ const isBootstrap = (name) => /^(TARGET_)?DB_/.test(name) || ['NODE_ENV', 'PORT'
 /** Names whose values are masked when listed. */
 const isSecret = (name) => /PASS|SECRET|TOKEN|KEY$/.test(name) && !/KEY_SKILLS/.test(name);
 
+// Names present in the database but overridden by a real env var at the last load
+const overriddenByEnv = new Set();
+
 const loadSettings = async () => {
   let rows;
   try {
@@ -39,6 +42,7 @@ const loadSettings = async () => {
       fromDb += 1;
     } else {
       overridden += 1;
+      overriddenByEnv.add(name);
     }
   }
   config.rebuild();
@@ -56,4 +60,16 @@ const setSetting = (name, value) =>
 
 const unsetSetting = (name) => db.query('DELETE FROM app_settings WHERE name = ?', [name]);
 
-module.exports = { loadSettings, listSettings, setSetting, unsetSetting, isBootstrap, isSecret };
+/** Store a setting AND apply it to the running process now (no restart needed). */
+const applySetting = async (name, value) => {
+  await setSetting(name, value);
+  process.env[name] = String(value);
+  config.rebuild();
+};
+
+/** True when an env var / .env entry (not the DB) supplies this setting after a restart. */
+const isOverriddenByEnv = (name) => overriddenByEnv.has(name);
+
+module.exports = {
+  loadSettings, listSettings, setSetting, unsetSetting, applySetting, isOverriddenByEnv, isBootstrap, isSecret,
+};

@@ -101,15 +101,17 @@ const NaukriApplicationModel = {
    * Checks the LAST step (jobs with questions report the quota on the second apply call).
    */
   latestQuota: async () => {
+    // Read in JS, not with a computed JSON path: an attempt that never reached Naukri (login
+    // failed) has raw = [], and '$[-1]' is an invalid path (TiDB rejects it, failing the query).
     const rows = await db.query(
-      `SELECT JSON_EXTRACT(raw, CONCAT('$[', JSON_LENGTH(raw) - 1, '].response.quotaDetails')) AS quota, created_at
-       FROM naukri_applications
-       WHERE JSON_EXTRACT(raw, CONCAT('$[', JSON_LENGTH(raw) - 1, '].response.quotaDetails')) IS NOT NULL
-       ORDER BY id DESC LIMIT 1`
+      'SELECT raw, created_at FROM naukri_applications WHERE raw IS NOT NULL ORDER BY id DESC LIMIT 50'
     );
-    if (!rows.length) return null;
-    const q = typeof rows[0].quota === 'string' ? JSON.parse(rows[0].quota) : rows[0].quota;
-    return { ...q, asOf: rows[0].created_at };
+    for (const row of rows) {
+      const raw = typeof row.raw === 'string' ? JSON.parse(row.raw) : row.raw;
+      const quota = Array.isArray(raw) && raw.length ? raw[raw.length - 1]?.response?.quotaDetails : null;
+      if (quota) return { ...quota, asOf: row.created_at };
+    }
+    return null;
   },
 
   /** Candidates for auto-apply (filters that are easy in SQL; keyword rules run in JS). */
