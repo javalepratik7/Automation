@@ -30,6 +30,19 @@ const NaukriApplyController = {
     }
   },
 
+  /** POST /api/v1/naukri/apply/today - fetch + apply up to today's daily limit, in the background. */
+  startToday: async (_req, res, next) => {
+    try {
+      const run = await NaukriApplyService.startTodayRun();
+      return sendSuccess(res, run, `Started: applying to up to ${run.target} jobs`, 202);
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  /** GET /api/v1/naukri/apply/today - progress of the last "apply today's jobs" run (null if none). */
+  todayStatus: (_req, res) => sendSuccess(res, NaukriApplyService.todayRunStatus(), 'Apply run status'),
+
   /** GET /api/v1/naukri/applications/jobs?status=applied|manual|failed - jobs + latest application. */
   appliedJobs: async (req, res, next) => {
     try {

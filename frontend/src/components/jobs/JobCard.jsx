@@ -43,7 +43,7 @@ export function JobCard({ job, onOpen, footerNote = null }) {
       <div className="job-card__foot">
         <JobBadges job={job} />
         {footerNote ? (
-          <span className="posted posted--applied"><Icon name={footerNote.icon} size={13} />{footerNote.text}</span>
+          <span className={`posted posted--${footerNote.tone || 'applied'}`}><Icon name={footerNote.icon} size={13} />{footerNote.text}</span>
         ) : (
           <span className={`posted${isFresh ? ' posted--fresh' : ''}`}><Icon name="clock" size={13} />{timeAgo(job.posted_at)}</span>
         )}

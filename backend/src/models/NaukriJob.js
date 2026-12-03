@@ -58,6 +58,9 @@ const NaukriJobModel = {
     return { rows, total: cnt };
   },
 
+  /** Every saved job (for the UI tabs), best match first. */
+  findAllStored: () => db.query('SELECT * FROM naukri_jobs ORDER BY match_score DESC, posted_at DESC'),
+
   findById: async (jobId) => {
     const rows = await db.query('SELECT * FROM naukri_jobs WHERE job_id = ?', [jobId]);
     return rows[0] || null;

@@ -150,8 +150,12 @@ const callApply = (job, applyData) =>
 const readApplyResponse = (body, jobId) => {
   const jobResp = Array.isArray(body?.jobs) ? (body.jobs.find((j) => String(j.jobId) === String(jobId)) || body.jobs[0]) : null;
   const statusFromMap = body?.applyStatus?.[jobId];
+  // 409001 = already applied (e.g. on naukri.com); also echoed in applyRedirectUrl's multiApplyResp
+  const alreadyApplied = statusFromMap === 409001 || jobResp?.status === 409001
+    || /multiApplyResp=[^&]*409001/.test(body?.applyRedirectUrl || '');
   return {
     jobResp,
+    alreadyApplied,
     applied: jobResp?.status === 200 || statusFromMap === 200,
     questionnaire: jobResp?.questionnaire || [],
     message: jobResp?.message || body?.message || null,
@@ -193,6 +197,9 @@ const applyToJob = async (jobId, { triggeredBy = 'manual' } = {}) => {
     if (r1.applied) {
       status = 'applied';
       message = r1.message || 'Applied';
+    } else if (r1.alreadyApplied) {
+      status = 'applied';
+      message = 'Already applied on Naukri (409001)';
     } else if (r1.noJobs) {
       // Naukri returns no `jobs` when the job was already applied / is closed
       const text = JSON.stringify(first.body || {});
@@ -453,4 +460,69 @@ const listAppliedJobs = async ({ status } = {}) => {
   };
 };
 
-module.exports = { _internals: { buildAnswers, toQuestion }, applyToJob, runBatch, checkRules, listApplications, listAppliedJobs, isBatchRunning: () => batchRunning };
+/**
+ * "Apply today's jobs" from the UI (catch-up when the laptop was closed and the crons missed):
+ * fetch fresh jobs, then apply to the best matches until today's NAUKRI_APPLY_DAILY_LIMIT (45)
+ * is reached. Takes ~30 min (delays between applies), so it runs in the background and the
+ * UI polls todayRunStatus().
+ */
+let todayRun = null;
+
+const startTodayRun = async () => {
+  if (batchRunning) throw new AppError('An apply run is already in progress (cron or manual)', 409);
+  const tz = config.naukri.cronTimezone;
+  const appliedToday = await NaukriApplicationModel.countAppliedToday(tz);
+  const target = Math.max(0, config.apply.dailyLimit - appliedToday);
+  if (target === 0) {
+    throw new AppError(`Already applied to ${appliedToday} jobs today (daily limit ${config.apply.dailyLimit})`, 409);
+  }
+
+  const run = {
+    state: 'running', phase: 'fetching', startedAt: new Date().toISOString(), finishedAt: null,
+    appliedBefore: appliedToday, target, dryRun: config.apply.dryRun,
+    total: null, done: 0, applied: 0, manual: 0, failed: 0, current: null, waitSec: null,
+    results: [], stoppedBecause: null, error: null, fetchErrors: [],
+  };
+  todayRun = run;
+
+  runBatch({
+    triggeredBy: 'manual',
+    limit: target,
+    onProgress: (e) => {
+      if (e.type === 'wait') {
+        run.phase = 'waiting'; run.current = e.next; run.waitSec = e.seconds;
+      } else if (e.type === 'result') {
+        run.phase = 'applying'; run.total = e.total; run.done = e.index; run.waitSec = null;
+        if (e.status === 'applied') run.applied += 1;
+        else if (e.status === 'manual') run.manual += 1;
+        else run.failed += 1;
+        run.results.push({ jobId: e.jobId, title: e.title, company: e.company, status: e.status, message: e.message });
+      }
+    },
+  })
+    .then((r) => {
+      run.total = r.dryRun ? r.selected.length : r.results.length;
+      if (r.dryRun) run.results = r.selected.map((j) => ({ ...j, status: 'dry-run' }));
+      run.stoppedBecause = r.stoppedBecause;
+      run.fetchErrors = r.fetchErrors;
+      run.state = 'done';
+    })
+    .catch((err) => {
+      logger.error(`[naukri-apply] today's run failed: ${err.message}`);
+      run.error = err.message;
+      run.state = 'failed';
+    })
+    .finally(() => {
+      run.phase = null; run.current = null; run.waitSec = null;
+      run.finishedAt = new Date().toISOString();
+    });
+
+  return run;
+};
+
+const todayRunStatus = () => todayRun;
+
+module.exports = {
+  _internals: { buildAnswers, toQuestion }, applyToJob, runBatch, checkRules, listApplications, listAppliedJobs,
+  isBatchRunning: () => batchRunning, startTodayRun, todayRunStatus,
+};

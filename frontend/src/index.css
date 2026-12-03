@@ -151,6 +151,8 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 .hero h1 { font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 800; }
 .hero__sub { margin: 6px 0 0; opacity: 0.85; font-size: 0.95rem; }
 .hero__stats { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.stat--quota { background: rgb(251 191 36 / 0.22); border-color: rgb(251 191 36 / 0.5); }
+.stat--full { background: rgb(248 113 113 / 0.3); border-color: rgb(248 113 113 / 0.6); }
 .stat {
   display: flex;
   flex-direction: column;
@@ -237,6 +239,8 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
   box-shadow: 0 20px 40px -20px rgb(5 150 105 / 0.6);
 }
 .posted.posted--applied { color: var(--success); font-weight: 700; }
+.posted.posted--failed { color: var(--danger); font-weight: 700; }
+.posted.posted--manual { color: var(--warn); font-weight: 700; }
 
 .quota {
   display: grid;
@@ -516,6 +520,11 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 .btn--ghost:hover { background: var(--surface-2); color: var(--text); }
 .btn--light { background: #fff; color: #4338ca; }
 .btn--light:hover { filter: brightness(0.96); }
+.btn--accent { background: #fbbf24; color: #3b2a04; }
+.btn--accent:hover { filter: brightness(1.05); }
+.hero__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pulse { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
 .icon-btn {
   display: grid;
   place-items: center;
@@ -542,6 +551,11 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
   font-size: 0.9rem;
 }
 .alert--error { background: var(--danger-soft); color: var(--danger); }
+.alert--success { background: var(--success-soft); color: var(--success); }
+.alert--info { background: var(--brand-soft); color: var(--brand-text); }
+.apply-run__body { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; }
+.apply-run__track { height: 6px; border-radius: 99px; background: rgb(127 127 127 / 0.2); overflow: hidden; }
+.apply-run__fill { height: 100%; border-radius: inherit; background: currentColor; transition: width 0.4s ease; }
 
 /* ===========================================================
    Modal
@@ -752,7 +766,8 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
   .hero { padding: 24px 20px; border-radius: 20px; }
   .hero__stats { width: 100%; }
   .stat { flex: 1; min-width: 0; }
-  .hero__stats .btn { width: 100%; }
+  .hero__actions { width: 100%; }
+  .hero__stats .btn { flex: 1; }
   .job-grid { grid-template-columns: 1fr; }
   .modal-backdrop { padding: 0; place-items: end stretch; }
   .modal { width: 100%; max-height: 92vh; border-radius: 22px 22px 0 0; }

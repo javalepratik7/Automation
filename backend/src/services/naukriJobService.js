@@ -89,6 +89,43 @@ const NaukriJobService = {
    * Re-score every stored job (after editing applyProfile.js / jobMatchService.js).
    * Returns { scored, distribution }.
    */
+  /**
+   * All saved jobs + counts. Each job is in exactly ONE place:
+   *   - its recommendation tab (cluster_id = list it was first seen in) while never tried ('new')
+   *   - the Applied tab once an apply was attempted ('applied', 'failed', 'manual')
+   *   - hidden when marked not interested ('skipped')
+   * so: sum of tab counts + attempted + skipped = total.
+   */
+  stored: async () => {
+    const rows = (await NaukriJobModel.findAllStored()).map(withMatch);
+    const ATTEMPTED = ['applied', 'failed', 'manual'];
+    const byCluster = {};
+    for (const j of rows) {
+      const c = j.cluster_id || DEFAULT_CLUSTER;
+      byCluster[c] ||= { total: 0, notApplied: 0, attempted: 0, skipped: 0 };
+      byCluster[c].total += 1;
+      if (j.apply_status === 'new') byCluster[c].notApplied += 1;
+      else if (j.apply_status === 'skipped') byCluster[c].skipped += 1;
+      else byCluster[c].attempted += 1;
+    }
+    const count = (pred) => rows.filter(pred).length;
+    const lastSeen = rows.reduce((max, j) => (j.last_seen_at > max ? j.last_seen_at : max), null);
+    return {
+      jobs: rows,
+      counts: {
+        total: rows.length,
+        notApplied: count((j) => j.apply_status === 'new'),
+        attempted: count((j) => ATTEMPTED.includes(j.apply_status)),
+        applied: count((j) => j.apply_status === 'applied'),
+        failed: count((j) => j.apply_status === 'failed'),
+        manual: count((j) => j.apply_status === 'manual'),
+        skipped: count((j) => j.apply_status === 'skipped'),
+        byCluster,
+      },
+      lastFetchedAt: lastSeen,
+    };
+  },
+
   rescoreAll: async ({ onlyMissing = false } = {}) => {
     const all = await NaukriJobModel.findAllForScoring({ onlyMissing });
     const rows = all.map((job) => ({ job_id: job.job_id, ...toColumns(scoreJob(job)) }));

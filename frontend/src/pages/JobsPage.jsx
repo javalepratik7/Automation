@@ -5,8 +5,9 @@ import { Icon } from '../components/Icon.jsx';
 import { JobCard } from '../components/jobs/JobCard.jsx';
 import { JobModal } from '../components/jobs/JobModal.jsx';
 import { QuotaBar } from '../components/jobs/QuotaBar.jsx';
-import { useRecommendedJobs } from '../hooks/useRecommendedJobs.js';
+import { useStoredJobs } from '../hooks/useStoredJobs.js';
 import { useAppliedJobs } from '../hooks/useAppliedJobs.js';
+import { useApplyToday } from '../hooks/useApplyToday.js';
 import { daysSince, isEasyApply, relativeTime } from '../utils/format.js';
 
 const RECO_TABS = [
@@ -40,6 +41,16 @@ const SORTS = {
   appliedRecent: (a, b) => appliedAt(b) - appliedAt(a),
 };
 
+// Card footer in the Applied tab, by result
+const appliedNote = (job) => {
+  const when = relativeTime(job.app_created_at || job.applied_at).toLowerCase();
+  if (job.apply_status === 'failed') return { icon: 'close', text: `Failed ${when}`, tone: 'failed' };
+  if (job.apply_status === 'manual') return { icon: 'question', text: `Needs manual apply · ${when}`, tone: 'manual' };
+  return { icon: 'check', text: `Applied ${when}`, tone: 'applied' };
+};
+
+const isToday = (date) => !!date && new Date(date).toDateString() === new Date().toDateString();
+
 const matchesSearch = (j, q) =>
   !q || [j.title, j.company_name, j.skills, j.location].some((v) => v?.toLowerCase().includes(q));
 
@@ -49,18 +60,65 @@ export function JobsPage() {
   const [search, setSearch] = useState('');
   const [active, setActive] = useState(new Set());
   const [hideSkipped, setHideSkipped] = useState(true);
+  const [hideApplied, setHideApplied] = useState(true);
   const [sort, setSort] = useState('match');
   const [appliedFilter, setAppliedFilter] = useState('all');
   const [selected, setSelected] = useState(null);
 
-  const reco = useRecommendedJobs(recoTab);
+  const reco = useStoredJobs(RECO_TABS.map((t) => t.id));
   const applied = useAppliedJobs();
   const isApplied = view === APPLIED;
+  const applyToday = useApplyToday({
+    onFinished: (run) => {
+      applied.refresh();
+      if (run.state !== 'running') reco.reload();
+    },
+  });
 
-  const recoJobs = useMemo(() => reco.data?.jobs ?? [], [reco.data]);
+  const storedJobs = useMemo(() => reco.data?.jobs ?? [], [reco.data]);
+  const recoJobs = useMemo(() => storedJobs.filter((j) => (j.cluster_id || RECO_TABS[0].id) === recoTab), [storedJobs, recoTab]);
   const appliedJobs = useMemo(() => applied.data?.jobs ?? [], [applied.data]);
-  const counts = Object.fromEntries((reco.data?.clusters ?? []).map((c) => [c.id, c.jobCount]));
   const appliedCounts = applied.data?.counts;
+
+  // Today's quota: Naukri's own counter (includes applies on naukri.com) when it's from today,
+  // otherwise our count against Naukri's usual 50/day
+  const todayQuota = useMemo(() => {
+    const q = applied.data?.quota;
+    if (!applied.data) return null;
+    return isToday(q?.asOf)
+      ? { used: q.dailyApplied, total: q.dailyQuota }
+      : { used: appliedCounts?.appliedToday ?? 0, total: 50 };
+  }, [applied.data, appliedCounts]);
+  const quotaStat = (
+    <div
+      className={`stat stat--quota${todayQuota && todayQuota.used >= todayQuota.total ? ' stat--full' : ''}`}
+      title="Applied today / Naukri's daily limit (includes applies made on naukri.com)"
+    >
+      <span className="stat__value">{todayQuota ? `${todayQuota.used}/${todayQuota.total}` : '–'}</span>
+      <span className="stat__label">applied today</span>
+    </div>
+  );
+
+  // One visibility rule for the list AND the tab counts, so a count = what that tab shows
+  const isVisible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    // "Hide applied" = everything already tried (applied, failed, needs manual): those live in the Applied tab
+    return (j) => (!hideApplied || !['applied', 'failed', 'manual'].includes(j.apply_status))
+      && (!hideSkipped || j.apply_status !== 'skipped')
+      && FILTERS.every((f) => !active.has(f.id) || f.test(j))
+      && matchesSearch(j, q);
+  }, [search, hideApplied, hideSkipped, active]);
+
+  // Each job is in exactly one tab, so these + Applied add up to the jobs in the DB
+  const counts = useMemo(() => {
+    if (!reco.data) return {};
+    const out = Object.fromEntries(RECO_TABS.map((t) => [t.id, 0]));
+    for (const j of storedJobs) {
+      const c = j.cluster_id || RECO_TABS[0].id;
+      if (c in out && isVisible(j)) out[c] += 1;
+    }
+    return out;
+  }, [reco.data, storedJobs, isVisible]);
 
   const jobs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -70,18 +128,18 @@ export function JobsPage() {
         .filter((j) => matchesSearch(j, q))
         .sort(SORTS[sort === 'newest' || sort === 'match' ? 'appliedRecent' : sort]);
     }
-    return recoJobs
-      .filter((j) => !hideSkipped || j.apply_status !== 'skipped')
-      .filter((j) => FILTERS.every((f) => !active.has(f.id) || f.test(j)))
-      .filter((j) => matchesSearch(j, q))
-      .sort(SORTS[sort]);
-  }, [isApplied, appliedJobs, recoJobs, appliedFilter, search, active, hideSkipped, sort]);
+    return recoJobs.filter(isVisible).sort(SORTS[sort]);
+  }, [isApplied, appliedJobs, recoJobs, appliedFilter, search, isVisible, sort]);
 
-  const recoStats = useMemo(() => ({
-    total: recoJobs.length,
-    easy: recoJobs.filter(isEasyApply).length,
-    fresh: recoJobs.filter((j) => daysSince(j.posted_at) < 2).length,
-  }), [recoJobs]);
+  // Hero stats describe what's on screen (same filters as the list)
+  const recoStats = useMemo(() => {
+    const shown = recoJobs.filter(isVisible);
+    return {
+      total: shown.length,
+      easy: shown.filter(isEasyApply).length,
+      fresh: shown.filter((j) => daysSince(j.posted_at) < 2).length,
+    };
+  }, [recoJobs, isVisible]);
 
   const openTab = (id) => {
     if (id === APPLIED) {
@@ -117,31 +175,60 @@ export function JobsPage() {
           <h1>{isApplied ? 'Applied jobs' : 'Jobs picked for you'}</h1>
           <p className="hero__sub">
             {isApplied
-              ? 'Everything NaukriBot applied to, with the answers it sent'
-              : reco.data?.fetchedAt
-                ? `Updated ${reco.data.fetchedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
-                : 'Fetching the latest from Naukri…'}
+              ? 'Every apply attempt: applied, failed and needs-manual, with the answers sent and the reason'
+              : reco.syncing
+                ? 'Fetching the latest from Naukri…'
+                : reco.data
+                  ? `${reco.data.counts.total} jobs saved · ${reco.data.counts.notApplied} not applied · ${reco.data.counts.attempted} in Applied (${reco.data.counts.applied} applied${reco.data.counts.failed ? `, ${reco.data.counts.failed} failed` : ''}${reco.data.counts.manual ? `, ${reco.data.counts.manual} manual` : ''})${reco.data.lastFetchedAt ? ` · last fetched ${new Date(reco.data.lastFetchedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}`
+                  : 'Loading saved jobs…'}
           </p>
         </div>
         <div className="hero__stats">
           {isApplied ? (
             <>
               <div className="stat"><span className="stat__value">{appliedCounts?.applied ?? '–'}</span><span className="stat__label">applied</span></div>
-              <div className="stat"><span className="stat__value">{appliedCounts?.appliedToday ?? '–'}</span><span className="stat__label">today</span></div>
+              {quotaStat}
+              <div className="stat"><span className="stat__value">{appliedCounts?.failed ?? '–'}</span><span className="stat__label">failed</span></div>
               <div className="stat"><span className="stat__value">{appliedCounts?.manual ?? '–'}</span><span className="stat__label">need you</span></div>
             </>
           ) : (
             <>
-              <div className="stat"><span className="stat__value">{recoStats.total}</span><span className="stat__label">jobs</span></div>
+              <div className="stat"><span className="stat__value">{recoStats.total}</span><span className="stat__label">not applied</span></div>
               <div className="stat"><span className="stat__value">{recoStats.easy}</span><span className="stat__label">easy apply</span></div>
               <div className="stat"><span className="stat__value">{recoStats.fresh}</span><span className="stat__label">posted &lt; 2 days</span></div>
+              {quotaStat}
             </>
           )}
-          <button type="button" className="btn btn--light" onClick={current.refresh} disabled={current.loading}>
-            <Icon name="refresh" className={current.loading ? 'spin' : ''} />{current.loading ? 'Loading' : 'Refresh'}
-          </button>
+          <div className="hero__actions">
+            <button
+              type="button"
+              className="btn btn--light"
+              onClick={isApplied ? applied.refresh : reco.refresh}
+              disabled={current.loading || reco.syncing || applyToday.running}
+              title={isApplied ? 'Reload applications' : 'Fetch the latest jobs from Naukri and save them'}
+            >
+              <Icon name="refresh" className={current.loading || reco.syncing ? 'spin' : ''} />
+              {isApplied ? (current.loading ? 'Loading' : 'Refresh') : reco.syncing ? 'Fetching…' : 'Fetch latest jobs'}
+            </button>
+            <button
+              type="button"
+              className="btn btn--accent"
+              onClick={() => {
+                if (window.confirm("Fetch fresh jobs and apply to today's top matches (up to the daily limit)? This runs in the background and takes ~30 min.")) {
+                  applyToday.start();
+                }
+              }}
+              disabled={applyToday.running || applyToday.starting || reco.syncing}
+              title="Catch-up for missed cron runs: fetch, then apply to the best matches until today's limit"
+            >
+              <Icon name="bolt" className={applyToday.running ? 'pulse' : ''} />
+              {applyToday.running ? 'Applying…' : applyToday.starting ? 'Starting…' : "Apply today's jobs"}
+            </button>
+          </div>
         </div>
       </section>
+
+      <ApplyTodayStatus {...applyToday} />
 
       <div className="tabs" role="tablist" aria-label="Job lists">
         {RECO_TABS.map((t) => (
@@ -214,6 +301,14 @@ export function JobsPage() {
               ))}
               <button
                 type="button"
+                className={`filter${hideApplied ? ' filter--on' : ''}`}
+                aria-pressed={hideApplied}
+                onClick={() => setHideApplied((v) => !v)}
+              >
+                <Icon name="check" size={14} />Hide applied
+              </button>
+              <button
+                type="button"
                 className={`filter${hideSkipped ? ' filter--on' : ''}`}
                 aria-pressed={hideSkipped}
                 onClick={() => setHideSkipped((v) => !v)}
@@ -230,6 +325,13 @@ export function JobsPage() {
           </select>
         </div>
       </div>
+
+      {!isApplied && reco.syncErrors.length > 0 && (
+        <div className="alert alert--error">
+          <span>Couldn&apos;t fetch from Naukri (showing saved jobs): {reco.syncErrors[0]}</span>
+          <button type="button" className="btn btn--ghost" onClick={reco.refresh}>Try again</button>
+        </div>
+      )}
 
       {current.error && (
         <div className="alert alert--error">
@@ -251,7 +353,7 @@ export function JobsPage() {
                 key={job.job_id}
                 job={job}
                 onOpen={setSelected}
-                footerNote={isApplied ? { icon: 'check', text: `Applied ${relativeTime(job.app_created_at || job.applied_at).toLowerCase()}` } : null}
+                footerNote={isApplied ? appliedNote(job) : null}
               />
             ))}
           </div>
@@ -274,6 +376,52 @@ export function JobsPage() {
       )}
 
       {selected && <JobModal job={selected} onClose={() => setSelected(null)} onJobUpdated={onJobUpdated} />}
+    </div>
+  );
+}
+
+// Progress / result of the "Apply today's jobs" background run
+function ApplyTodayStatus({ run, running, error, dismiss }) {
+  if (error) {
+    return (
+      <div className="alert alert--error">
+        <span>Couldn&apos;t start applying: {error}</span>
+        <button type="button" className="btn btn--ghost" onClick={dismiss}>Dismiss</button>
+      </div>
+    );
+  }
+  if (!run) return null;
+
+  const counts = `${run.applied} applied${run.manual ? ` · ${run.manual} need manual apply` : ''}${run.failed ? ` · ${run.failed} failed` : ''}`;
+  let text;
+  if (running) {
+    const step = run.phase === 'fetching'
+      ? 'Fetching the latest jobs from Naukri…'
+      : `${run.done}/${run.total ?? run.target} done · ${counts}${run.waitSec ? ` · next in ~${run.waitSec}s: ${run.current}` : ''}`;
+    text = <><strong>Applying to today&apos;s jobs{run.dryRun ? ' (dry run)' : ''}</strong> · {step}</>;
+  } else if (run.state === 'failed') {
+    text = <><strong>Apply run failed:</strong> {run.error}</>;
+  } else if (run.dryRun) {
+    text = <><strong>Dry run finished:</strong> {run.total} job(s) would be applied (NAUKRI_APPLY_DRY_RUN=true)</>;
+  } else {
+    text = (
+      <>
+        <strong>Done:</strong> {run.total ? counts : 'no new matching jobs to apply to'}
+        {` · ${run.appliedBefore + run.applied} applied today`}
+        {run.stoppedBecause && ` · stopped: ${run.stoppedBecause}`}
+      </>
+    );
+  }
+
+  const tone = run.state === 'failed' ? 'error' : running ? 'info' : 'success';
+  const pct = running && run.total ? Math.round((run.done / run.total) * 100) : null;
+  return (
+    <div className={`alert alert--${tone} apply-run`}>
+      <div className="apply-run__body">
+        <span>{text}</span>
+        {pct != null && <div className="apply-run__track"><div className="apply-run__fill" style={{ width: `${pct}%` }} /></div>}
+      </div>
+      {!running && <button type="button" className="btn btn--ghost" onClick={dismiss}>Dismiss</button>}
     </div>
   );
 }

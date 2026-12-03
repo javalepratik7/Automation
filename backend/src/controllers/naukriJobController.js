@@ -19,6 +19,15 @@ const NaukriJobController = {
     }
   },
 
+  /** GET /api/v1/naukri/jobs/stored - every saved job + per-tab counts (from the DB). */
+  stored: async (_req, res, next) => {
+    try {
+      return sendSuccess(res, await NaukriJobService.stored(), 'Stored jobs');
+    } catch (err) {
+      next(err);
+    }
+  },
+
   /** GET /api/v1/naukri/jobs?status=new&search=node&page=1&limit=20 - stored jobs. */
   list: async (req, res, next) => {
     try {
