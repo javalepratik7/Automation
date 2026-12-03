@@ -1,6 +1,7 @@
 // src/components/Layout.jsx: sticky header + page outlet.
 import { NavLink, Outlet } from 'react-router-dom';
 import { Icon } from './Icon.jsx';
+import { clearPassword, getPassword } from '../services/api.js';
 
 export function Layout() {
   return (
@@ -14,6 +15,16 @@ export function Layout() {
           <nav className="nav">
             <NavLink to="/" end className="nav__link">Jobs</NavLink>
             <NavLink to="/status" className="nav__link">Status</NavLink>
+            {getPassword() && (
+              <button
+                type="button"
+                className="nav__link nav__button"
+                onClick={() => { clearPassword(); window.location.reload(); }}
+                title="Forget the password on this browser"
+              >
+                Log out
+              </button>
+            )}
           </nav>
         </div>
       </header>

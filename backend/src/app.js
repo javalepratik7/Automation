@@ -10,9 +10,13 @@ const config       = require('./config/env');
 const routes       = require('./routes');
 const notFound     = require('./middlewares/notFound');
 const errorHandler = require('./middlewares/errorHandler');
+const requireAuth  = require('./middlewares/requireAuth');
 const logger       = require('./utils/logger');
 
 const app = express();
+
+// Behind a reverse proxy (Caddy) in production: use X-Forwarded-For for req.ip
+if (config.server.env === 'production') app.set('trust proxy', 1);
 
 // -------------------------------------------------------
 // Security & global middlewares
@@ -42,7 +46,7 @@ app.use(morgan(config.server.env === 'production' ? 'combined' : 'dev', {
 // -------------------------------------------------------
 // Routes
 // -------------------------------------------------------
-app.use('/api/v1', routes);
+app.use('/api/v1', requireAuth, routes);
 
 // 404 + global error handler (must be last)
 app.use(notFound);

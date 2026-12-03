@@ -67,6 +67,10 @@ const config = {
     from: process.env.EMAIL_FROM || process.env.SMTP_USER || '',
     alertTo: process.env.ALERT_EMAIL_TO || '',
   },
+  auth: {
+    // One password for the whole API (see middlewares/requireAuth.js)
+    password: process.env.APP_PASSWORD || '',
+  },
   cors: {
     allowedOrigins: (process.env.ALLOWED_ORIGINS || 'http://localhost:5173')
       .split(',')
@@ -77,7 +81,7 @@ const config = {
 
 // Validate critical environment variables only in production
 if (config.server.env === 'production') {
-  const required = ['DB_PASSWORD'];
+  const required = ['DB_PASSWORD', 'APP_PASSWORD'];
   for (const key of required) {
     if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
   }

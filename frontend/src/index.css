@@ -785,3 +785,36 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
   .facts { grid-template-columns: repeat(2, 1fr); }
   .fact--wide { grid-column: span 2; }
 }
+
+/* ===========================================================
+   Login (AuthGate)
+   =========================================================== */
+.nav__button { border: 0; background: transparent; font: inherit; cursor: pointer; }
+.login { display: grid; place-items: center; min-height: 100vh; padding: 20px; }
+.login__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(360px, 100%);
+  padding: 32px 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 20px 40px -24px rgb(0 0 0 / 0.35);
+  text-align: center;
+}
+.login__card h1 { font-size: 1.5rem; font-weight: 800; }
+.login__card p { margin: 0; color: var(--muted); }
+.login__card .btn { width: 100%; justify-content: center; }
+.login__input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+.login__input:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+.login__card .login__error { color: var(--danger); font-weight: 600; }
